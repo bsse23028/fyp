@@ -69,6 +69,13 @@ const config = {
     maxAttempts: 5, // wrong PINs in a row before a lock
     lockMinutes: 5,
   },
+
+  // Read Along speech check: the Python service in ml/speech_server (see its README).
+  speech: {
+    url: process.env.SPEECH_URL || 'http://127.0.0.1:5005', // where that service listens
+    timeoutMs: 15000, // give up after 15 seconds (a check normally takes under 1 second)
+    maxUploadMb: 6, // bigger uploads are refused here, before they reach the service
+  },
 };
 
 if (!isTest && config.jwt.secret.length < 32) {

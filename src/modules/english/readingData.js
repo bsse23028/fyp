@@ -41,11 +41,26 @@ export function findSentences(topics, topicId, levelId) {
   return topic.levels[levelId];
 }
 
-// One sentence in the chosen language: { words, focus }.
-// The database may say focus = null ("no glowing word"); then the first word is used, so
-// the "Your turn" screen always has a word. A sentence without Urdu falls back to English.
+// One sentence in the chosen language: { words, focus }, or null when there is no such sentence
+// (nothing loaded yet, an empty level, or an index past the end), so a screen can show a calm
+// message instead of crashing.
+// The database may say focus = null ("no glowing word"), or a position past the last word; then
+// the first word is used, so the "Your turn" screen always has a word.
+// A sentence without (usable) Urdu falls back to English.
 export function getSentence(sentences, index, language) {
-  const sentence = sentences[index];
-  const chosen = language === 'ur' && sentence.ur ? sentence.ur : { words: sentence.words, focus: sentence.focus };
-  return { words: chosen.words, focus: chosen.focus == null ? 0 : chosen.focus };
+  const sentence = sentences && sentences[index];
+  if (!sentence || !hasWords(sentence.words)) return null;
+  const useUrdu = language === 'ur' && sentence.ur && hasWords(sentence.ur.words);
+  const chosen = useUrdu ? sentence.ur : sentence;
+  const focus = Number.isInteger(chosen.focus) && chosen.focus >= 0 && chosen.focus < chosen.words.length ? chosen.focus : 0;
+  return { words: chosen.words, focus };
+}
+
+function hasWords(words) {
+  return Array.isArray(words) && words.length > 0;
+}
+
+// A word without the punctuation around it: 'mat.' -> 'mat', '"Hello,' -> 'Hello' (English and Urdu marks).
+export function cleanWord(word) {
+  return String(word).replace(/^[.,!?;:"'()“”‘’،؛؟۔]+|[.,!?;:"'()“”‘’،؛؟۔]+$/g, '');
 }

@@ -17,7 +17,8 @@ import Screen from '../../../shared/components/Screen';
 import ChildHeader from '../../../shared/components/ChildHeader';
 import ChildInstruction from '../../../shared/components/ChildInstruction';
 import { useChild } from '../../../app/store/useChild';
-import { fetchReadingContent, selectAllTopics, selectContentState, topicChosen } from '../store/englishSlice';
+import { selectPreviewActive } from '../../../app/store/previewSlice';
+import { fetchReadingContent, fetchStruggleWords, selectAllTopics, selectContentState, topicChosen } from '../store/englishSlice';
 import { BUTTON, COLORS, FONTS } from '../../../shared/theme/theme';
 
 export default function ReadingTopicsScreen({ navigation }) {
@@ -32,6 +33,14 @@ export default function ReadingTopicsScreen({ navigation }) {
     if (activeChild) dispatch(fetchReadingContent({ childId: activeChild.id }));
   }
   useEffect(loadContent, [activeChild ? activeChild.id : null]);
+
+  // The "Tricky words" card shows when the speech check has saved words for this child (always in Preview).
+  const preview = useSelector(selectPreviewActive);
+  const trickyWords = useSelector((state) => (activeChild ? state.english.struggleWords[activeChild.id] : null));
+  const showTricky = preview || Boolean(trickyWords && trickyWords.some((item) => item.language !== 'ur'));
+  useEffect(() => {
+    if (activeChild) dispatch(fetchStruggleWords(activeChild.id));
+  }, [activeChild ? activeChild.id : null]);
 
   function openTopic(topic) {
     dispatch(topicChosen(topic.id)); // remember the choice
@@ -64,6 +73,16 @@ export default function ReadingTopicsScreen({ navigation }) {
               <Text style={styles.retryText}>Retry</Text>
             </Pressable>
           </View>
+        )}
+
+        {showTricky && !loading && (
+          <Pressable onPress={() => navigation.navigate('TrickyWords')} accessibilityRole="button" style={styles.tricky}>
+            <Text style={styles.trickyIcon}>⭐</Text>
+            <View style={styles.trickyTextBox}>
+              <Text style={styles.trickyTitle}>Tricky words</Text>
+              <Text style={styles.trickyCopy}>Practise the words that were tricky</Text>
+            </View>
+          </Pressable>
         )}
 
         <View style={styles.grid}>
@@ -131,6 +150,34 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.nunitoBlack,
     fontSize: 17,
     color: COLORS.white,
+  },
+  tricky: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 15,
+    minHeight: 76,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 24,
+    backgroundColor: COLORS.yellowPale,
+    gap: 14,
+  },
+  trickyIcon: {
+    fontSize: 34,
+  },
+  trickyTextBox: {
+    flex: 1,
+  },
+  trickyTitle: {
+    fontFamily: FONTS.nunitoBlack,
+    fontSize: 19,
+    color: COLORS.warmText,
+  },
+  trickyCopy: {
+    marginTop: 2,
+    fontFamily: FONTS.nunitoExtraBold,
+    fontSize: 14,
+    color: COLORS.warmMuted,
   },
   grid: {
     flexDirection: 'row',

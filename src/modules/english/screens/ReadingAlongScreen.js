@@ -29,6 +29,7 @@ import SpeakButton from '../../../shared/components/SpeakButton';
 import Mascot from '../../../shared/components/Mascot';
 import Button from '../../../shared/components/Button';
 import ReadingWord from '../components/ReadingWord';
+import NothingToRead from '../components/NothingToRead';
 import { READING } from '../readingConfig';
 import { translate } from '../../../shared/i18n/translate';
 import { ensureMicrophone } from '../../../shared/utils/permissions';
@@ -72,7 +73,7 @@ export default function ReadingAlongScreen({ navigation, route }) {
   const index = route.params && route.params.index ? route.params.index : 0;
   const { language } = useLanguage();
   const sentences = useSelector(selectSentences); // the sentences of the picked topic + level
-  const sentence = getSentence(sentences, index, language); // English or Urdu words
+  const sentence = getSentence(sentences, index, language); // English or Urdu words (null = nothing to read)
   const { height } = useWindowDimensions();
   const wordSize = height < READING.SMALL_PHONE_HEIGHT ? READING.WORD_SIZE_SMALL : READING.WORD_SIZE; // smaller on small phones
   const isLast = index >= sentences.length - 1;
@@ -91,6 +92,7 @@ export default function ReadingAlongScreen({ navigation, route }) {
   // Buddy reads the sentence: the voice speaks, and the words light up in step with it.
   function startReading() {
     stopReading();
+    if (!sentence) return; // nothing to read: the screen shows NothingToRead
     const id = runId.current; // stopReading() just made a new id
     const words = sentence.words;
     const text = words.join(' ');
@@ -206,6 +208,14 @@ export default function ReadingAlongScreen({ navigation, route }) {
     stopReading();
     if (isLast) navigation.navigate('ReadingSummary');
     else navigation.push('ReadingAlong', { index: index + 1 });
+  }
+
+  if (!sentence) {
+    return (
+      <Screen scroll mode="child" scene="lesson">
+        <NothingToRead onBack={() => navigation.navigate('ReadingTopics')} />
+      </Screen>
+    );
   }
 
   return (

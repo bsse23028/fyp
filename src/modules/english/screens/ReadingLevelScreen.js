@@ -47,7 +47,8 @@ export default function ReadingLevelScreen({ navigation }) {
           </View>
         )}
 
-        {LEVELS.map((level) => {
+        {/* a level without sentences is not shown (a personal topic may only have Easy) */}
+        {LEVELS.filter((level) => !topic || (topic.levels[level.id] || []).length > 0).map((level) => {
           const count = topic && topic.levels[level.id] ? topic.levels[level.id].length : 0;
           return (
             <Pressable

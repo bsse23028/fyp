@@ -19,30 +19,38 @@ def split_words(text):
     return [word for word in words if word]
 
 
-def label_words(expected, heard):
-    """Both arguments are lists of words. Returns one label per expected word."""
+def label_words(expected, heard, same=None):
+    """Both arguments are lists of words. Returns one label per expected word.
+
+    `same(expected_word, heard_word)` decides when two words count as the same word.
+    Leave it out for an exact match; pass a forgiving test (see close_enough) to accept
+    small spelling slips of the speech model ("kat" for "cat")."""
+    if same is None:
+        same = lambda a, b: a == b
     rows, cols = len(expected) + 1, len(heard) + 1
 
-    # best[i][j] = (edits, -matches) for the first i expected and first j heard words.
-    # Fewest edits wins; when two ways tie, the one with more matching words wins.
-    best = [[(0, 0)] * cols for _ in range(rows)]
+    # best[i][j] = (edits, -exact, -matches) for the first i expected and first j heard words.
+    # Fewest edits wins; on a tie, more EXACT matches win (so "the cat on the mat" for "the cat
+    # sat on the mat" skips "sat", not "cat"), then more matches of any kind.
+    best = [[(0, 0, 0)] * cols for _ in range(rows)]
     for i in range(1, rows):
-        best[i][0] = (i, 0)
+        best[i][0] = (i, 0, 0)
     for j in range(1, cols):
-        best[0][j] = (j, 0)
+        best[0][j] = (j, 0, 0)
 
     def diagonal(i, j):
-        edits, matches = best[i - 1][j - 1]
-        same = expected[i - 1] == heard[j - 1]
-        return (edits + (not same), matches - same)
+        edits, exact, matches = best[i - 1][j - 1]
+        match = same(expected[i - 1], heard[j - 1])
+        is_exact = expected[i - 1] == heard[j - 1]
+        return (edits + (not match), exact - is_exact, matches - match)
 
     def skip(i, j):  # an expected word with nothing heard for it
-        edits, matches = best[i - 1][j]
-        return (edits + 1, matches)
+        edits, exact, matches = best[i - 1][j]
+        return (edits + 1, exact, matches)
 
     def extra(i, j):  # a heard word that was not expected
-        edits, matches = best[i][j - 1]
-        return (edits + 1, matches)
+        edits, exact, matches = best[i][j - 1]
+        return (edits + 1, exact, matches)
 
     for i in range(1, rows):
         for j in range(1, cols):
@@ -53,7 +61,7 @@ def label_words(expected, heard):
     i, j = len(expected), len(heard)
     while i > 0:
         if j > 0 and best[i][j] == diagonal(i, j):
-            labels[i - 1] = "correct" if expected[i - 1] == heard[j - 1] else "wrong"
+            labels[i - 1] = "correct" if same(expected[i - 1], heard[j - 1]) else "wrong"
             i, j = i - 1, j - 1
         elif best[i][j] == skip(i, j):
             labels[i - 1] = "skipped"
@@ -61,3 +69,28 @@ def label_words(expected, heard):
         else:
             j -= 1
     return labels
+
+
+def letter_changes(a, b):
+    """How many letters must be added, removed or swapped to turn word a into word b."""
+    previous = list(range(len(b) + 1))
+    for i, char_a in enumerate(a, 1):
+        current = [i]
+        for j, char_b in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (char_a != char_b)))
+        previous = current
+    return previous[-1]
+
+
+def close_enough(max_changes, min_letters):
+    """A `same` test that accepts up to `max_changes` letter changes, but only for words of at
+    least `min_letters` letters (short words like "a", "is", "on" must match exactly)."""
+
+    def same(expected_word, heard_word):
+        if expected_word == heard_word:
+            return True
+        if len(expected_word) < min_letters:
+            return False
+        return letter_changes(expected_word, heard_word) <= max_changes
+
+    return same

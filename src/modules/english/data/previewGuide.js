@@ -18,6 +18,7 @@ export const ENGLISH_PREVIEW_GUIDE = {
   ReadingTopics: 'Read Along: pick a topic, then a level.',
   ReadingLevel: 'Easy, medium or hard sentences.',
   ReadingAlong: 'The app reads and each word lights up. Then it is your child’s turn.',
-  ReadingYourTurn: 'Your child says the glowing word, then taps “I said it”.',
+  ReadingYourTurn: 'Your child reads the sentence into the microphone and each word is checked. In a preview: “I said it”.',
+  TrickyWords: 'Words your child found tricky come back for practice: soon at first, then less often.',
   ReadingSummary: 'The stars of this reading session (not saved in a preview).',
 };

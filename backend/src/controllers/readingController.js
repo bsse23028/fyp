@@ -1,6 +1,7 @@
 // READING CONTROLLER - the Read-Along topics and levels.
 
 const readingService = require('../services/readingService');
+const speechService = require('../services/speechService');
 const childService = require('../services/childService');
 const HttpError = require('../utils/HttpError');
 
@@ -17,4 +18,15 @@ async function getTopics(req, res) {
   res.status(200).json({ levels, topics });
 }
 
-module.exports = { getTopics };
+// POST /api/reading/check   (a form with audio + words + language, see services/speechService.js)
+// -> { heard, words: [ { word, label } ] }   label = correct | wrong | skipped
+async function checkReading(req, res) {
+  const contentType = req.headers['content-type'] || '';
+  if (!contentType.startsWith('multipart/form-data') || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+    throw new HttpError(400, 'Send the recording as a form (multipart/form-data) with audio and words.');
+  }
+  const result = await speechService.checkRecording(req.body, contentType);
+  res.status(200).json(result);
+}
+
+module.exports = { getTopics, checkReading };

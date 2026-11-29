@@ -61,6 +61,12 @@ export function addTranslations(moreUrdu) {
   buildPatterns();
 }
 
+// The Urdu of a text WHATEVER the app language is (the text itself when there is no Urdu):
+//   toUrdu('Cat') -> 'بلی'      (used to write the Urdu version of a personal reading sentence)
+export function toUrdu(text) {
+  return ur[text] || text;
+}
+
 // "Hello {name}" + { name: 'Zara' } -> "Hello Zara"
 function fill(template, values) {
   return template.replace(/\{(\w+)\}/g, (match, name) => (values[name] !== undefined ? String(values[name]) : match));

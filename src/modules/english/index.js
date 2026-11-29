@@ -4,7 +4,8 @@
 // Inside this folder:
 //   screens/   EnglishHub (the proposal's Modules 1-5, data/englishSections.js), EnglishActivities (the
 //              activities of Module 3 or 4), AlphabetList, LetterLesson, ReadingTopics, ReadingLevel, ReadingAlong, ReadingYourTurn,
-//              ReadingSummary, StruggleWords, SpellingWords, SpellingGame (drag letters to spell a word)
+//              ReadingSummary, TrickyWords (the child practises saved words), StruggleWords,
+//              PersonalReading (parent: sentences from the story answers), SpellingWords, SpellingGame (drag letters to spell a word)
 //   data/      readingTopics.json (DEMO_MODE fallback only; the real topics are in the
 //              database) · sampleStruggleWords.json
 //   store/     englishSlice.js (Redux Toolkit)
@@ -37,6 +38,8 @@ import ReadingAlongScreen from './screens/ReadingAlongScreen';
 import ReadingYourTurnScreen from './screens/ReadingYourTurnScreen';
 import ReadingSummaryScreen from './screens/ReadingSummaryScreen';
 import StruggleWordsScreen from './screens/StruggleWordsScreen';
+import TrickyWordsScreen from './screens/TrickyWordsScreen';
+import PersonalReadingScreen from './screens/PersonalReadingScreen';
 import SpellingWordsScreen from './screens/SpellingWordsScreen';
 import SpellingGameScreen from './screens/SpellingGameScreen';
 import TraceListScreen from './screens/TraceListScreen';
@@ -84,6 +87,13 @@ export default {
       screen: 'StruggleWords',
       accent: 'games', // a CATEGORY colour name (theme.js)
     },
+    {
+      icon: 'book-account',
+      title: 'Personal reading',
+      desc: 'Read Along sentences about your child’s own world',
+      screen: 'PersonalReading',
+      accent: 'reading',
+    },
   ],
   reducer: englishReducer,
   reducers: { englishAlphabet: alphabetReducer }, // best stars per letter (saved on the phone)
@@ -110,7 +120,9 @@ export default {
     { name: 'ReadingAlong', component: ReadingAlongScreen },
     { name: 'ReadingYourTurn', component: ReadingYourTurnScreen },
     { name: 'ReadingSummary', component: ReadingSummaryScreen },
+    { name: 'TrickyWords', component: TrickyWordsScreen },
     { name: 'StruggleWords', component: StruggleWordsScreen },
+    { name: 'PersonalReading', component: PersonalReadingScreen },
     { name: 'SpellingWords', component: SpellingWordsScreen, options: FADE },
     { name: 'SpellingGame', component: SpellingGameScreen, options: FADE },
   ],

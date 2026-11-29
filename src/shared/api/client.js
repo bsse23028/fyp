@@ -7,7 +7,7 @@
 // What it does for every request:
 //   1. puts API_BASE_URL (src/shared/config.js) in front of the path
 //   2. adds the login token, if we have one:   Authorization: Bearer <token>
-//   3. sends and reads JSON
+//   3. sends and reads JSON  (api.upload sends a FormData form instead, e.g. a recording)
 //   4. if the server answers with an error, it THROWS an Error whose message is the
 //      server's own message (e.g. "Incorrect email or password."), so screens can show it
 //   5. if the server answers 401 to a request that HAD a token, the login is over:
@@ -53,23 +53,26 @@ function makeError(status, message) {
 
 // ----- the request itself -----
 
-async function request(method, path, body) {
+// timeoutMs (optional) = wait longer than API_TIMEOUT_MS, e.g. while a recording uploads.
+async function request(method, path, body, timeoutMs = API_TIMEOUT_MS) {
   const token = await getToken();
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
 
   const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // A form sets its own Content-Type (with the "boundary" between its parts), so we leave it out.
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
   // Give up when the server does not answer in time (e.g. a wrong IP address).
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   let response;
   try {
     response = await fetch(API_BASE_URL + path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isForm ? body : JSON.stringify(body),
       signal: controller.signal,
     });
   } catch (networkError) {
@@ -95,13 +98,16 @@ async function request(method, path, body) {
       if (unauthorizedHandler) unauthorizedHandler();
     }
     const message = data && data.error ? data.error : `Something went wrong (error ${response.status}).`;
-    throw makeError(response.status, message);
+    const error = makeError(response.status, message);
+    error.data = data; // the whole answer, e.g. { error, speechCheck: 'unavailable' }
+    throw error;
   }
   return data;
 }
 
-// Short names for the 5 kinds of request the app uses.
+// Short names for the kinds of request the app uses.
 export const api = {
+  upload: (path, form, timeoutMs) => request('POST', path, form, timeoutMs), // form = a FormData
   get: (path) => request('GET', path),
   post: (path, body = {}) => request('POST', path, body),
   patch: (path, body = {}) => request('PATCH', path, body),

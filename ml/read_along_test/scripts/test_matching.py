@@ -2,7 +2,7 @@
 
 import unittest
 
-from matching import label_words, split_words
+from matching import close_enough, label_words, letter_changes, split_words
 
 
 def labels(expected, heard):
@@ -41,6 +41,27 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(
             labels("we see a red bird", "we a bed bird"),
             ["correct", "skipped", "correct", "wrong", "correct"],
+        )
+
+    def test_letter_changes(self):
+        self.assertEqual(letter_changes("cat", "kat"), 1)
+        self.assertEqual(letter_changes("bird", "bed"), 2)
+        self.assertEqual(letter_changes("", "on"), 2)
+
+    def test_forgiving_match_accepts_small_slips(self):
+        same = close_enough(1, 3)
+        self.assertEqual(label_words(["the", "cat", "sat"], ["the", "kat", "sant"], same), ["correct"] * 3)
+
+    def test_forgiving_match_still_finds_mistakes(self):
+        same = close_enough(1, 3)
+        self.assertEqual(label_words(["a", "red", "bird"], ["a", "red", "bed"], same), ["correct", "correct", "wrong"])
+        self.assertEqual(label_words(["on", "the"], ["in", "the"], same), ["wrong", "correct"])
+
+    def test_forgiving_match_blames_the_right_word(self):
+        same = close_enough(1, 3)
+        self.assertEqual(
+            label_words(split_words("the cat sat on the mat"), split_words("the cat on them mat"), same),
+            ["correct", "correct", "skipped", "correct", "correct", "correct"],
         )
 
 

@@ -29,6 +29,7 @@ export const ENGLISH_MUSIC = {
     'ReadingAlong',
     'ReadingYourTurn',
     'ReadingSummary',
+    'TrickyWords',
   ],
-  quietScreens: ['LetterLesson', 'LetterTrace', 'SpellingGame', 'ReadingAlong', 'ReadingYourTurn'],
+  quietScreens: ['LetterLesson', 'LetterTrace', 'SpellingGame', 'ReadingAlong', 'ReadingYourTurn', 'TrickyWords'],
 };

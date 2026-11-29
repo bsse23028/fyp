@@ -1,0 +1,4 @@
+# Large or local files: never commit them.
+.venv/
+models/
+__pycache__/
