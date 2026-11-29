@@ -1,0 +1,5 @@
+# Large or generated files: never commit them (the repo may be public).
+downloads/
+results/
+.venv/
+__pycache__/
