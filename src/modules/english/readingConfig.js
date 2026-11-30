@@ -42,6 +42,21 @@ export const SPEECH_CHECK = {
   SAVE_MIN_LETTERS: 3, // shorter words ("a", "on", "is") are not saved: the check misses them most often
 };
 
+// POINTER - the glowing word that follows the child's voice on Your turn while the microphone is on
+// (voiceFollower.js). Loudness is in dB: 0 = the loudest the phone can record, -60 = very quiet.
+export const POINTER = {
+  FOLLOW_VOICE: true, // false = the glow stays on the first word while the child reads
+  TICK_MS: 50, // how often the voice level is read (smaller = finer, catches quick syllables better)
+  VOICE_ABOVE_FLOOR_DB: 12, // this much louder than the quiet room counts as voice (lower = more sensitive)
+  FLOOR_LOWEST_DB: -60, // the quiet room is never taken as quieter than this
+  FLOOR_RISE_DB_PER_S: 2, // how fast the "quiet room" level may creep up (a noise that stays)
+  IGNORE_BELOW_DB: -100, // readings below this mean "no reading yet" (the first moment of recording)
+  RISE_DB: 8, // the voice must rise this much above the dip before it to count as a new syllable (higher = slower glow)
+  FALL_DB: 6, // a drop this much below the top of a syllable ends it
+  LONG_SOUND_MS: 900, // one sound longer than this counts as one more syllable
+  MIN_WORD_MS: 350, // the glow stays at least this long on a word (it never races ahead)
+};
+
 // TRICKY WORDS - the child's practice of the words saved by the speech check (spaced revision).
 // A word moves up one "box" each time it is read right on the first try, and then comes back later:
 // box 1 after 1 day, box 2 after 3 days ... A word read wrong goes back to box 0 (practise again soon).

@@ -51,6 +51,27 @@ function makeError(status, message) {
   return error;
 }
 
+// Sends a form with a file in it (a recording: { uri, name, type }).
+// Expo's fetch cannot send such a file ("Unsupported FormDataPart implementation"), but the older
+// XMLHttpRequest can, so forms go this way. It answers like fetch: { ok, status, text() }.
+function sendForm(method, url, headers, form, signal) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    Object.keys(headers).forEach((name) => xhr.setRequestHeader(name, headers[name]));
+    xhr.onload = () =>
+      resolve({
+        ok: xhr.status >= 200 && xhr.status < 300,
+        status: xhr.status,
+        text: async () => xhr.responseText || '',
+      });
+    xhr.onerror = () => reject(new Error('network error'));
+    xhr.onabort = () => reject(new Error('timed out'));
+    signal.addEventListener('abort', () => xhr.abort());
+    xhr.send(form);
+  });
+}
+
 // ----- the request itself -----
 
 // timeoutMs (optional) = wait longer than API_TIMEOUT_MS, e.g. while a recording uploads.
@@ -69,12 +90,14 @@ async function request(method, path, body, timeoutMs = API_TIMEOUT_MS) {
 
   let response;
   try {
-    response = await fetch(API_BASE_URL + path, {
-      method,
-      headers,
-      body: body === undefined || isForm ? body : JSON.stringify(body),
-      signal: controller.signal,
-    });
+    response = isForm
+      ? await sendForm(method, API_BASE_URL + path, headers, body, controller.signal)
+      : await fetch(API_BASE_URL + path, {
+          method,
+          headers,
+          body: body === undefined ? body : JSON.stringify(body),
+          signal: controller.signal,
+        });
   } catch (networkError) {
     // For the developer: shows which address was tried.
     console.warn(`KidBuddy API: could not reach ${API_BASE_URL}${path}`, networkError.message);

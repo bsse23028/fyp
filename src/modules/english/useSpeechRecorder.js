@@ -8,6 +8,8 @@
 //     onUnavailable: () => ...,    // the check cannot run: show the "I said it" button instead
 //   });
 //   mic.phase       'ready' | 'recording' | 'checking'
+//   mic.pointer     while recording: the index of the word the child is reading (follows the voice,
+//                   see voiceFollower.js); null otherwise
 //   mic.start(['The', 'cat', 'sat.'])   the words to check
 //   mic.stop()                          stop and check
 //
@@ -17,8 +19,12 @@ import { useEffect, useRef, useState } from 'react';
 import * as Speech from 'expo-speech';
 import { RecordingPresets, getRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { ensureMicrophone } from '../../shared/utils/permissions';
-import { SPEECH_CHECK } from './readingConfig';
+import { POINTER, SPEECH_CHECK } from './readingConfig';
 import { checkRecording } from './speechCheck';
+import { createFollower } from './voiceFollower';
+
+// The normal good-quality recording, plus the voice level (metering) for the moving glow.
+const RECORDING = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 
 // Back to the app's normal sound settings (recording changes them on iPhones).
 function playbackMode() {
@@ -28,8 +34,10 @@ function playbackMode() {
 }
 
 export function useSpeechRecorder({ onResult, onUnavailable }) {
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorder = useAudioRecorder(RECORDING);
   const [phase, setPhase] = useState('ready');
+  const [pointer, setPointer] = useState(null);
+  const followTimer = useRef(null);
   const alive = useRef(true); // false once the screen has closed (answers that come late are ignored)
   const recording = useRef(false);
   const words = useRef([]);
@@ -45,6 +53,7 @@ export function useSpeechRecorder({ onResult, onUnavailable }) {
     return () => {
       alive.current = false;
       clearTimeout(stopTimer.current);
+      clearInterval(followTimer.current);
       Speech.stop();
       if (recording.current) {
         recording.current = false;
@@ -79,13 +88,37 @@ export function useSpeechRecorder({ onResult, onUnavailable }) {
     recording.current = true;
     startedAt.current = Date.now();
     setPhase('recording');
+    startFollowing(wordsToCheck);
     stopTimer.current = setTimeout(stop, SPEECH_CHECK.MAX_RECORD_MS);
+  }
+
+  // Reads the voice level every POINTER.TICK_MS and moves the glowing word with it.
+  function startFollowing(wordsToFollow) {
+    setPointer(0);
+    if (!POINTER.FOLLOW_VOICE) return;
+    const follower = createFollower(wordsToFollow);
+    let shown = 0;
+    followTimer.current = setInterval(() => {
+      let level;
+      try {
+        level = recorder.getStatus().metering;
+      } catch (error) {
+        return; // no level this time
+      }
+      const index = follower.hear(level, Date.now());
+      if (index !== shown && alive.current) {
+        shown = index;
+        setPointer(index);
+      }
+    }, POINTER.TICK_MS);
   }
 
   async function stop() {
     clearTimeout(stopTimer.current);
     if (!recording.current) return; // already stopped (the timer and a tap at the same moment)
     recording.current = false;
+    clearInterval(followTimer.current);
+    setPointer(null);
     const tooShort = Date.now() - startedAt.current < SPEECH_CHECK.MIN_RECORD_MS;
     setPhase('checking');
     let uri = null;
@@ -119,5 +152,5 @@ export function useSpeechRecorder({ onResult, onUnavailable }) {
     }
   }
 
-  return { phase, start, stop };
+  return { phase, pointer, start, stop };
 }

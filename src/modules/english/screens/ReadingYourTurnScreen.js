@@ -1,9 +1,10 @@
 // READING YOUR TURN SCREEN - the child reads the sentence aloud and the app checks every word.
 //
 // What happens:
-//   1. The sentence is shown with ONE glowing word (the speaker says that word, "Try X with me").
+//   1. The sentence is shown with the first word glowing (the speaker can read the whole sentence).
 //   2. The child taps the big microphone and reads the sentence, then taps it again (or it stops by itself
-//      after SPEECH_CHECK.MAX_RECORD_MS). The recording goes to the server (../speechCheck.js).
+//      after SPEECH_CHECK.MAX_RECORD_MS). While the child reads, the glow moves along with the voice
+//      (../voiceFollower.js, numbers in POINTER). The recording goes to the server (../speechCheck.js).
 //   3. Every word gets a colour: soft green = read, soft blue = practise it again (never red).
 //        all read     -> "You read every word!" + Next sentence / Finish
 //        some missed  -> "Let's practise: sat, mat" + Try again / Next sentence
@@ -108,7 +109,16 @@ export default function ReadingYourTurnScreen({ navigation, route }) {
   const summary = labels ? summarise(labels) : null;
   const nextTitle = isLast ? 'Finish' : 'Next sentence';
 
-  // The colour of one word: after a check green / blue, before it the glowing focus word.
+  // Which word glows: while recording the word the child is reading (it follows the voice), before that
+  // the first word (where to start), or with "I said it" the focus word. After a check: none (colours).
+  function isLit(i) {
+    if (labels) return false;
+    if (mic.phase === 'recording') return i === mic.pointer;
+    if (mic.phase === 'checking') return false;
+    return i === (fallback ? sentence.focus : 0);
+  }
+
+  // The colour of one word after a check: green / blue.
   function resultOf(i) {
     if (!labels || !labels[i]) return undefined;
     return labels[i].label === 'correct' ? 'correct' : 'practise';
@@ -134,7 +144,7 @@ export default function ReadingYourTurnScreen({ navigation, route }) {
               <ReadingWord
                 key={i}
                 word={word}
-                lit={!labels && i === sentence.focus}
+                lit={isLit(i)}
                 result={resultOf(i)}
                 size={READING.TURN_WORD_SIZE}
                 lineHeight={READING.TURN_WORD_SIZE * READING.LINE_HEIGHT}
@@ -142,14 +152,13 @@ export default function ReadingYourTurnScreen({ navigation, route }) {
             ))}
           </View>
 
+          {/* after a check: the message. Before: the speaker (the focus word with "I said it", else the
+              whole sentence). It is hidden while the microphone listens, so it is not recorded. */}
           {summary ? (
             <ResultMessage summary={summary} />
-          ) : (
-            <>
-              <SpeakButton text={focusWord} style={styles.speaker} />
-              <Text style={styles.tryText}>Try “{focusWord}” with me</Text>
-            </>
-          )}
+          ) : mic.phase === 'ready' ? (
+            <SpeakButton text={fallback ? focusWord : sentence.words.join(' ')} style={styles.speaker} />
+          ) : null}
         </View>
 
         {fallback ? (
@@ -229,12 +238,6 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 42,
-  },
-  tryText: {
-    marginTop: 10,
-    fontFamily: FONTS.nunitoBlack,
-    fontSize: 18,
-    color: COLORS.warmText,
   },
   message: {
     marginTop: 22,
