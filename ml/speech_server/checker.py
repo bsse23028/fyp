@@ -1,7 +1,7 @@
 # CHECKER - turns a recording + the expected sentence into one label per word.
 #
 #   1. read_audio(): the uploaded file (.m4a, .wav ...) -> 16 kHz mono numbers, in memory only
-#   2. Checker.hear(): the wav2vec2 model -> what it heard, as text ("THE CAT SAT")
+#   2. Checker.hear(): the speech model (config.ENGINE, see engines/) -> what it heard ("THE CAT SAT")
 #   3. label_sentence(): compares that with the sentence the app showed, word by word
 #      (the rules are in ../read_along_test/scripts/matching.py, which has its own tests)
 #
@@ -82,22 +82,16 @@ def label_sentence(expected_words, heard_text):
 
 
 class Checker:
-    """Loads the model ONCE (it takes a few seconds), then checks many recordings."""
+    """Loads the chosen speech model ONCE (config.ENGINE, see engines/), then checks many recordings."""
 
-    def __init__(self):
-        import torch
-        from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+    def __init__(self, engine_name=None):
+        import engines
 
-        self.torch = torch
-        self.processor = Wav2Vec2Processor.from_pretrained(config.MODEL_DIR)
-        self.model = Wav2Vec2ForCTC.from_pretrained(config.MODEL_DIR).eval()
+        self.engine = engines.load(engine_name)
+        self.name = self.engine.name
 
     def hear(self, audio):
-        """16 kHz audio -> the text the model heard (capital letters, no punctuation)."""
+        """16 kHz audio -> the text the model heard (no punctuation needed: the matching ignores it)."""
         if audio.size < config.MIN_SECONDS * config.SAMPLE_RATE:
             return ""
-        inputs = self.processor(audio, sampling_rate=config.SAMPLE_RATE, return_tensors="pt")
-        with self.torch.inference_mode():
-            logits = self.model(inputs.input_values).logits
-        ids = self.torch.argmax(logits, dim=-1)
-        return self.processor.batch_decode(ids)[0].strip()
+        return self.engine.hear(audio)

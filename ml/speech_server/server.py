@@ -6,7 +6,7 @@
 #                    words     the sentence as a JSON list, exactly as the app shows it:
 #                              ["The","cat","sat."]
 #                    language  "en" (English only for now)
-#                  -> { heard: "THE CAT SAT", words: [ { word: "The", label: "correct" }, ... ] }
+#                  -> { engine, heard: "THE CAT SAT", words: [ { word: "The", label: "correct" }, ... ] }
 #
 # Labels: correct | wrong | skipped. The recording is checked in memory and never saved.
 # Only the Node backend should call this (it listens on 127.0.0.1, see config.py).
@@ -30,6 +30,7 @@ checker = None  # loaded at start-up
 async def lifespan(app):
     global checker
     checker = Checker()  # load the model once, before the first request
+    print(f"Speech model: {checker.name}", flush=True)
     yield
 
 
@@ -58,6 +59,12 @@ async def check(audio: UploadFile = File(...), words: str = Form(...), language:
     if len(data) > config.MAX_UPLOAD_MB * 1024 * 1024:
         raise HTTPException(413, f"The recording is bigger than {config.MAX_UPLOAD_MB} MB.")
 
+    if config.DEBUG:  # keep a copy for checking again later (see config.py)
+        config.DEBUG_DIR.mkdir(exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{int(time.time() * 1000) % 1000:03d}"
+        (config.DEBUG_DIR / f"{stamp}.m4a").write_bytes(data)
+        (config.DEBUG_DIR / f"{stamp}.json").write_text(json.dumps(expected), encoding="utf-8")
+
     started = time.perf_counter()
     try:
         samples = read_audio(data)
@@ -67,7 +74,13 @@ async def check(audio: UploadFile = File(...), words: str = Form(...), language:
         del data  # the recording is never kept
 
     heard = checker.hear(samples)
+    if config.DEBUG:
+        seconds = samples.size / config.SAMPLE_RATE
+        loudest = float(abs(samples).max()) if samples.size else 0.0
+        print(f"EXPECTED: {' '.join(expected)}   [{checker.name}]")
+        print(f"HEARD:    {heard}   ({seconds:.1f} s, loudest {loudest:.2f})", flush=True)
     return {
+        "engine": checker.name,
         "heard": heard,
         "words": label_sentence(expected, heard),
         "seconds": round(time.perf_counter() - started, 2),
